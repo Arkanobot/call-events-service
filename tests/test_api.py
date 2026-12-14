@@ -1,5 +1,7 @@
 from sqlalchemy import text
+from itertools import permutations
 
+import pytest
 
 def test_health(client):
     resp = client.get("/health")
@@ -62,3 +64,27 @@ def test_out_of_order_event_does_not_regress_state(client):
     # the late event is still kept in the raw log
     assert count_events("evt_ooo1") == 1
     assert count_events("evt_ooo2") == 1
+
+LIFECYCLE = [
+    ("initiated", "2024-01-15T10:00:00Z"),
+    ("ringing", "2024-01-15T10:00:05Z"),
+    ("in-progress", "2024-01-15T10:00:20Z"),
+    ("completed", "2024-01-15T10:05:00Z"),
+]
+
+
+@pytest.mark.parametrize(
+    "order",
+    list(permutations(range(len(LIFECYCLE)))),
+    ids=lambda o: "-".join(map(str, o)),
+)
+def test_any_delivery_order_ends_completed(client, order):
+    for i in order:
+        status, ts = LIFECYCLE[i]
+        resp = client.post(
+            "/webhooks",
+            json=make_event(f"evt_perm_{i}", "call_perm", status, ts),
+        )
+        assert resp.status_code == 200
+
+    assert client.get("/calls/call_perm").json()["status"] == "completed"
