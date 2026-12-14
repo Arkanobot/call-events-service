@@ -1,12 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.db import Base, engine, get_db
 from app.models import Call, Event
-from app.schemas import CallStatus, WebhookEvent
+from app.schemas import CallStatus, WebhookEvent, WebhookEvent, CallState
 from app.state import should_replace
 
 @asynccontextmanager
@@ -69,3 +69,11 @@ def receive_webhook(payload: WebhookEvent, db: Session = Depends(get_db)):
 
     db.commit()
     return {"event_id": payload.event_id, "duplicate": False, "applied": applied}
+
+
+@app.get("/calls/{call_id}", response_model=CallState)
+def get_call(call_id: str, db: Session = Depends(get_db)):
+    call = db.get(Call, call_id)
+    if call is None:
+        raise HTTPException(status_code=404, detail="Call not found")
+    return call

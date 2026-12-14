@@ -1,6 +1,7 @@
 from enum import Enum
+from datetime import datetime
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, ConfigDict
 
 
 class CallStatus(str, Enum):
@@ -17,3 +18,10 @@ class WebhookEvent(BaseModel):
     status: CallStatus
     timestamp: AwareDatetime
     metadata: dict = Field(default_factory=dict)
+
+class CallState(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    call_id: str
+    status: CallStatus
+    status_timestamp: datetime
+    updated_at: datetime
